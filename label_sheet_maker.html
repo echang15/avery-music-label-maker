@@ -5,38 +5,69 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Label Sheet Maker</title>
 <style>
+:root{color-scheme:light dark;--bg:#eef0f2;--dot:#d3d7dc;--panel:#fff;--field:#f4f5f7;--line:#dfe2e6;--edge:#878d96;--text:#17191c;--muted:#5d636c;--accent:#c9371c;--accent2:#ad2c14;--tint:#fdf1ee;--err:#a51616;--errbg:#fdecec}
+@media(prefers-color-scheme:dark){:root{--bg:#141618;--dot:#2a2e32;--panel:#1d2023;--field:#282c30;--line:#363b40;--edge:#7d848d;--text:#f1f2f4;--muted:#a7adb6;--tint:#35221d;--err:#ffb0a8;--errbg:#40201d}}
 *{box-sizing:border-box}
-body{margin:0;font:15px/1.45 "Segoe UI",system-ui,sans-serif;color:#222;background:#e9eaec}
-main{display:grid;grid-template-columns:340px 1fr;min-height:100vh}
-form{background:#fff;padding:24px;display:flex;flex-direction:column;gap:16px}
-h1{font-size:21px;margin:0}
-label,legend{font-weight:600;font-size:14px}
-input,select,button{font:inherit}
-input[type=number],select{width:100%;padding:7px;border:1px solid #8a8d93;border-radius:5px;background:#fff;margin-top:4px}
-#drop{display:block;border:2px dashed #8a8d93;border-radius:8px;padding:20px 12px;text-align:center;cursor:pointer;overflow-wrap:anywhere}
-#drop.over,#drop:focus-within{border-color:#0a5cc2;background:#eef5ff}
-#file{position:absolute;opacity:0;width:1px;height:1px}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.check{font-weight:400;display:flex;gap:8px;align-items:center}
-fieldset{border:1px solid #c5c7cb;border-radius:6px;padding:12px;margin:0}
-summary{cursor:pointer;font-weight:600}
-details>div{display:grid;gap:12px;margin-top:12px}
-button{padding:11px;border:0;border-radius:6px;background:#0a5cc2;color:#fff;font-weight:600;cursor:pointer}
-button:disabled{background:#a9adb4;cursor:not-allowed}
-small{color:#555}
-#msg{color:#a51616;margin:0}#msg:empty{display:none}
-#stage{padding:28px;display:flex;flex-direction:column;align-items:center;gap:10px}
-#page{background:#fff;box-shadow:0 2px 14px #0003;width:min(100%,calc((100vh - 100px)*8.5/11));height:auto}
+body{margin:0;font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--text);background:var(--bg) radial-gradient(var(--dot) 1px,transparent 1.5px) 0 0/22px 22px}
+main{display:grid;grid-template-columns:372px 1fr;height:100vh}
+form{margin:16px 0 16px 16px;background:var(--panel);border:1px solid var(--line);border-radius:20px;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.body{padding:24px;display:flex;flex-direction:column;gap:22px;overflow:auto;flex:1}
+.foot{padding:16px 24px 18px;border-top:1px solid var(--line);display:grid;gap:10px;text-align:center;background:var(--panel)}
+h1{font-size:24px;line-height:1.15;letter-spacing:-.025em;margin:0 0 4px;font-weight:700}
+h1+p{margin:0;color:var(--muted)}
+label,legend,.lbl{font-weight:600;font-size:14px}
+input,select,button{font:inherit;color:inherit}
+input[type=number],select{width:100%;height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--field);margin-top:6px;font-weight:400}
+select{font-weight:500;cursor:pointer}
+input[type=number]:hover,select:hover{border-color:var(--edge)}
+:focus-visible,#drop:focus-within,.seg label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+#drop{display:flex;align-items:center;gap:14px;min-height:92px;border:1.5px dashed var(--edge);border-radius:14px;padding:14px;cursor:pointer;transition:background .15s,border-color .15s}
+#drop:hover,#drop.over{border-color:var(--accent);background:var(--tint)}
+#drop.has{border-style:solid;border-color:var(--line)}
+#drop svg{flex:none;width:44px;height:44px;padding:11px;border-radius:12px;background:var(--tint);color:var(--accent);stroke:currentColor}
+@media(prefers-color-scheme:dark){#drop svg{color:#ff8a70}}
+#thumb{flex:none;width:96px;height:62px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:8px}
+#drop div{min-width:0}
+#fname{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+small{color:var(--muted);font-size:13px;font-weight:400}
+#file,.seg input{position:absolute;opacity:0;width:1px;height:1px}
+#spec{display:block;margin-top:8px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;margin-top:6px;background:var(--field);border:1px solid var(--line);border-radius:12px}
+.seg label{position:relative;text-align:center;padding:7px 4px;border-radius:8px;cursor:pointer;font-weight:500;color:var(--muted)}
+.seg label:has(:checked){background:var(--panel);color:var(--text);font-weight:600;box-shadow:0 1px 3px #0003}
+.check{display:flex;justify-content:space-between;gap:12px;align-items:center;cursor:pointer}
+.check input{appearance:none;flex:none;width:42px;height:24px;margin:0;border-radius:12px;background:var(--edge);cursor:pointer;transition:background .15s}
+.check input::after{content:"";display:block;width:18px;height:18px;margin:3px;border-radius:50%;background:#fff;transition:transform .15s}
+.check input:checked{background:var(--accent)}
+.check input:checked::after{transform:translateX(18px)}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+legend{padding:0;margin-bottom:10px}
+details{border-top:1px solid var(--line);padding-top:18px}
+summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between;align-items:center;border-radius:4px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:8px;height:8px;margin-right:6px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);transition:transform .15s}
+details[open] summary::after{transform:rotate(-135deg)}
+details>div{display:grid;gap:16px;margin-top:16px}
+button{height:48px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-weight:600;font-size:16px;cursor:pointer;transition:background .15s}
+button:hover{background:var(--accent2)}
+button:disabled{background:var(--field);color:var(--muted);cursor:not-allowed}
+#msg{margin:0;padding:10px 12px;border-radius:10px;background:var(--errbg);color:var(--err);font-size:14px;text-align:left}#msg:empty{display:none}
+#stage{padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-width:0;min-height:0}
+#page{background:#fff;border-radius:4px;box-shadow:0 1px 2px #0002,0 18px 44px -12px #0005;width:min(100%,calc((100vh - 110px)*8.5/11));height:auto}
+#info{padding:6px 14px;border-radius:16px;background:var(--panel);border:1px solid var(--line);text-align:center}
 [hidden]{display:none!important}
-@media(max-width:800px){main{grid-template-columns:1fr}#page{width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:800px){main{display:block;height:auto}form{margin:0;border:0;border-radius:0 0 20px 20px;overflow:visible}.body{overflow:visible;padding:24px 18px}.foot{position:sticky;bottom:0;padding:12px 18px}#page{width:100%}#stage{padding:22px 18px}}
 </style>
 </head>
 <body>
 <main>
 <form id="form">
-  <h1>Label Sheet Maker</h1>
-  <label id="drop"><span id="fname">Choose an image or drop it here</span><input type="file" id="file" accept="image/*"></label>
-  <label>Avery label size<select id="size"></select></label>
+  <div class="body">
+  <header><h1>Label Sheet Maker</h1><p>One image in, a full sheet of labels out.</p></header>
+  <label id="drop"><svg id="icon" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg><img id="thumb" alt="" hidden><div><span id="fname">Choose an image</span><small id="hint">or drop it anywhere on this page</small></div><input type="file" id="file" accept="image/*"></label>
+  <label>Avery label size<select id="size"></select><small id="spec"></small></label>
   <fieldset id="custom" hidden>
     <legend>Custom size (inches, Letter paper)</legend>
     <div class="row">
@@ -50,12 +81,15 @@ small{color:#555}
       <label>Gap down<input type="number" id="gapY" min="0" step="any" value="0"></label>
     </div>
   </fieldset>
-  <label>Image fit<select id="fit">
-    <option value="contain">Show whole image</option>
-    <option value="cover">Fill label (crops edges)</option>
-    <option value="stretch">Stretch to label</option>
-  </select></label>
-  <label class="check"><input type="checkbox" id="rotate"> Rotate image 90°</label>
+  <fieldset>
+    <legend style="margin:0">Image fit</legend>
+    <div class="seg">
+      <label title="Show the whole image"><input type="radio" name="fit" value="contain" checked>Whole</label>
+      <label title="Fill the label, cropping the edges"><input type="radio" name="fit" value="cover">Fill</label>
+      <label title="Stretch the image to the label"><input type="radio" name="fit" value="stretch">Stretch</label>
+    </div>
+  </fieldset>
+  <label class="check">Rotate image 90° <input type="checkbox" id="rotate"></label>
   <details>
     <summary>Alignment and partial sheets</summary>
     <div>
@@ -66,12 +100,15 @@ small{color:#555}
       </div>
       <label>Start at label number<input type="number" id="start" min="1" step="1" value="1"></label>
       <small>Labels count left to right, then down. Use this when some are already peeled off.</small>
-      <label class="check"><input type="checkbox" id="outline"> Print label outlines (for a plain-paper test)</label>
+      <label class="check">Print label outlines for a plain-paper test <input type="checkbox" id="outline"></label>
     </div>
   </details>
+  </div>
+  <div class="foot">
   <p id="msg" role="alert"></p>
   <button id="go" disabled>Download PDF</button>
-  <small>Print at 100% / Actual size on Letter paper. Your image stays on this computer.</small>
+  <small>Print at 100% / Actual size on Letter paper. Your image never leaves this device.</small>
+  </div>
 </form>
 <section id="stage" aria-label="Preview">
   <svg id="page" viewBox="0 0 8.5 11" role="img" aria-label="Sheet preview"></svg>
@@ -121,9 +158,9 @@ function layout() {
   if (aw <= 0 || ah <= 0) throw Error('The white margin is too large for this label.');
   if (start > s.cols * s.rows) throw Error(`This sheet only has ${s.cols * s.rows} labels.`);
   let iw = aw, ih = ah;
-  if (img && $('fit').value !== 'stretch') {
+  if (img && $('form').elements.fit.value !== 'stretch') {
     const r = $('rotate').checked, nw = r ? img.height : img.width, nh = r ? img.width : img.height;
-    const k = Math[$('fit').value === 'cover' ? 'max' : 'min'](aw / nw, ah / nh);
+    const k = Math[$('form').elements.fit.value === 'cover' ? 'max' : 'min'](aw / nw, ah / nh);
     iw = nw * k; ih = nh * k;
   }
   const cells = [];
@@ -150,20 +187,22 @@ function raster(iw, ih, dpi) {
 
 function refresh() {
   $('custom').hidden = $('size').value !== 'custom';
-  $('msg').textContent = ''; $('go').disabled = true;
+  $('msg').textContent = ''; $('go').disabled = true; $('spec').textContent = '';
   let L;
   try { L = layout(); } catch (e) { $('msg').textContent = e.message; return; }
+  const inch = n => +n.toFixed(3);
+  $('spec').textContent = `${L.cells.length} per sheet, ${L.s.cols} across × ${L.s.rows} down, ${inch(L.s.w)} × ${inch(L.s.h)} in each`;
   const href = img ? raster(L.iw, L.ih, 200).toDataURL('image/jpeg', .9) : '';
   let out = '';
   L.cells.forEach((c, i) => {
     const ix = c.x + L.inset, iy = c.y + L.inset;
     if (img && c.used) out += `<clipPath id="c${i}"><rect x="${ix}" y="${iy}" width="${L.aw}" height="${L.ah}"/></clipPath>
       <image clip-path="url(#c${i})" href="${href}" x="${ix + (L.aw - L.iw) / 2}" y="${iy + (L.ah - L.ih) / 2}" width="${L.iw}" height="${L.ih}" preserveAspectRatio="none"/>`;
-    out += `<rect x="${c.x}" y="${c.y}" width="${L.s.w}" height="${L.s.h}" rx=".06" fill="${c.used ? 'none' : '#ddd'}" stroke="#4a90d9" stroke-width=".01"/>`;
+    out += `<rect x="${c.x}" y="${c.y}" width="${L.s.w}" height="${L.s.h}" rx=".06" fill="${c.used ? 'none' : '#ddd'}" stroke="#8fa3b8" stroke-width=".01"/>`;
   });
   $('page').innerHTML = out;
   const n = L.cells.filter(c => c.used).length;
-  $('info').textContent = `${n} label${n === 1 ? '' : 's'}. Blue outlines show the label edges` + ($('outline').checked ? ' (light gray outlines will print).' : ' and will not print.');
+  $('info').textContent = `${n} label${n === 1 ? '' : 's'}. Outlines show the label edges` + ($('outline').checked ? ' (light gray outlines will print).' : ' and will not print.');
   $('go').disabled = !img;
 }
 
@@ -208,14 +247,15 @@ async function load(file) {
   if (previewUrl) URL.revokeObjectURL(previewUrl);
   previewUrl = url; img = im;
   baseName = file.name.replace(/\.[^.]+$/, ''); $('fname').textContent = file.name;
+  $('hint').textContent = `${im.naturalWidth} × ${im.naturalHeight} px. Click to replace`;
+  $('thumb').src = url; $('thumb').hidden = false; $('icon').style.display = 'none'; $('drop').classList.add('has');
   refresh();
 }
 
 $('file').onchange = e => load(e.target.files[0]);
-for (const t of ['dragover', 'drop']) addEventListener(t, e => e.preventDefault());
-$('drop').ondragover = () => $('drop').classList.add('over');
-$('drop').ondragleave = () => $('drop').classList.remove('over');
-$('drop').ondrop = e => { $('drop').classList.remove('over'); load(e.dataTransfer.files[0]); };
+addEventListener('dragover', e => { e.preventDefault(); $('drop').classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
+addEventListener('drop', e => { e.preventDefault(); $('drop').classList.remove('over'); load(e.dataTransfer.files[0]); });
 $('form').oninput = e => { if (e.target.id !== 'file') refresh(); };
 $('form').noValidate = true;
 $('form').onsubmit = async e => {
