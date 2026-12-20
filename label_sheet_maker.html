@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Label Sheet Maker</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 "Segoe UI",system-ui,sans-serif;color:#222;background:#e9eaec}
+main{display:grid;grid-template-columns:340px 1fr;min-height:100vh}
+form{background:#fff;padding:24px;display:flex;flex-direction:column;gap:16px}
+h1{font-size:21px;margin:0}
+label,legend{font-weight:600;font-size:14px}
+input,select,button{font:inherit}
+input[type=number],select{width:100%;padding:7px;border:1px solid #8a8d93;border-radius:5px;background:#fff;margin-top:4px}
+#drop{display:block;border:2px dashed #8a8d93;border-radius:8px;padding:20px 12px;text-align:center;cursor:pointer;overflow-wrap:anywhere}
+#drop.over,#drop:focus-within{border-color:#0a5cc2;background:#eef5ff}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.check{font-weight:400;display:flex;gap:8px;align-items:center}
+fieldset{border:1px solid #c5c7cb;border-radius:6px;padding:12px;margin:0}
+summary{cursor:pointer;font-weight:600}
+details>div{display:grid;gap:12px;margin-top:12px}
+button{padding:11px;border:0;border-radius:6px;background:#0a5cc2;color:#fff;font-weight:600;cursor:pointer}
+button:disabled{background:#a9adb4;cursor:not-allowed}
+small{color:#555}
+#msg{color:#a51616;margin:0}#msg:empty{display:none}
+#stage{padding:28px;display:flex;flex-direction:column;align-items:center;gap:10px}
+#page{background:#fff;box-shadow:0 2px 14px #0003;width:min(100%,calc((100vh - 100px)*8.5/11));height:auto}
+[hidden]{display:none!important}
+@media(max-width:800px){main{grid-template-columns:1fr}#page{width:100%}}
+</style>
+</head>
+<body>
+<main>
+<form id="form">
+  <h1>Label Sheet Maker</h1>
+  <label id="drop"><span id="fname">Choose an image or drop it here</span><input type="file" id="file" accept="image/*"></label>
+  <label>Avery label size<select id="size"></select></label>
+  <fieldset id="custom" hidden>
+    <legend>Custom size (inches, Letter paper)</legend>
+    <div class="row">
+      <label>Columns<input type="number" id="cols" min="1" max="50" step="1" value="3"></label>
+      <label>Rows<input type="number" id="rows" min="1" max="50" step="1" value="10"></label>
+      <label>Label width<input type="number" id="w" min="0.1" step="any" value="2.625"></label>
+      <label>Label height<input type="number" id="h" min="0.1" step="any" value="1"></label>
+      <label>Left margin<input type="number" id="left" min="0" step="any" value="0.1875"></label>
+      <label>Top margin<input type="number" id="top" min="0" step="any" value="0.5"></label>
+      <label>Gap across<input type="number" id="gapX" min="0" step="any" value="0.125"></label>
+      <label>Gap down<input type="number" id="gapY" min="0" step="any" value="0"></label>
+    </div>
+  </fieldset>
+  <label>Image fit<select id="fit">
+    <option value="contain">Show whole image</option>
+    <option value="cover">Fill label (crops edges)</option>
+    <option value="stretch">Stretch to label</option>
+  </select></label>
+  <label class="check"><input type="checkbox" id="rotate"> Rotate image 90°</label>
+  <details>
+    <summary>Alignment and partial sheets</summary>
+    <div>
+      <label>White margin inside each label (in)<input type="number" id="inset" min="0" max="2" step="0.01" value="0.03"></label>
+      <div class="row">
+        <label>Shift right (in)<input type="number" id="dx" min="-1" max="1" step="0.01" value="0"></label>
+        <label>Shift down (in)<input type="number" id="dy" min="-1" max="1" step="0.01" value="0"></label>
+      </div>
+      <label>Start at label number<input type="number" id="start" min="1" step="1" value="1"></label>
+      <small>Labels count left to right, then down. Use this when some are already peeled off.</small>
+      <label class="check"><input type="checkbox" id="outline"> Print label outlines (for a plain-paper test)</label>
+    </div>
+  </details>
+  <p id="msg" role="alert"></p>
+  <button id="go" disabled>Download PDF</button>
+  <small>Print at 100% / Actual size on Letter paper. Your image stays on this computer.</small>
+</form>
+<section id="stage" aria-label="Preview">
+  <svg id="page" viewBox="0 0 8.5 11" role="img" aria-label="Sheet preview"></svg>
+  <small id="info"></small>
+</section>
+</main>
+<script>
+// All measurements are inches on 8.5 x 11 paper.
+// To add a size: [name, columns, rows, width, height, left margin, top margin, gap across, gap down]
+const SIZES = {
+  '8160': ['5160 / 8160 – Address, 1 × 2⅝', 3, 10, 2.625, 1, .1875, .5, .125, 0],
+  '8161': ['5161 / 8161 – Address, 1 × 4', 2, 10, 4, 1, .15625, .5, .1875, 0],
+  '8162': ['5162 / 8162 – Address, 1⅓ × 4', 2, 7, 4, 4/3, .15625, 5/6, .1875, 0],
+  '8163': ['5163 / 8163 – Shipping, 2 × 4', 2, 5, 4, 2, .15625, .5, .1875, 0],
+  '8164': ['5164 / 8164 – Shipping, 3⅓ × 4', 2, 3, 4, 10/3, .15625, .5, .1875, 0],
+  '8165': ['5165 / 8165 – Full sheet, 8½ × 11', 1, 1, 8.5, 11, 0, 0, 0, 0],
+  '8126': ['5126 / 8126 – Half sheet, 5½ × 8½', 1, 2, 8.5, 5.5, 0, 0, 0, 0],
+  '8167': ['5167 / 8167 – Return address, ½ × 1¾', 4, 20, 1.75, .5, .28125, .5, .3125, 0],
+  '8168': ['5168 / 8168 – Shipping, 5 × 3½', 2, 2, 3.5, 5, .5, .5, .5, 0],
+  '8366': ['5366 / 8366 – File folder, ⅔ × 3⁷⁄₁₆', 2, 15, 3.4375, 2/3, .53125, .5, .5625, 0],
+  '8371': ['5371 / 8371 – Business card, 2 × 3½', 2, 5, 3.5, 2, .75, .5, 0, 0],
+  '8395': ['5395 / 8395 – Name badge, 2⅓ × 3⅜', 2, 4, 3.375, 7/3, .6875, 7/12, .375, 1/6],
+};
+const PW = 8.5, PH = 11, $ = id => document.getElementById(id), num = id => $(id).valueAsNumber;
+let img = null, baseName = 'labels', previewUrl = '';
+
+for (const [k, v] of Object.entries(SIZES)) $('size').add(new Option(v[0], k));
+$('size').add(new Option('Custom size…', 'custom'));
+$('size').value = '8160';
+
+function sheet() {
+  const keys = ['cols', 'rows', 'w', 'h', 'left', 'top', 'gapX', 'gapY'];
+  const v = $('size').value === 'custom' ? keys.map(num) : SIZES[$('size').value].slice(1);
+  return Object.fromEntries(keys.map((k, i) => [k, v[i]]));
+}
+
+// Returns label boxes and image boxes, shared by the preview and the PDF.
+function layout() {
+  const s = sheet(), inset = num('inset'), dx = num('dx'), dy = num('dy'), start = num('start');
+  if ([...Object.values(s), inset, dx, dy, start].some(n => !Number.isFinite(n))) throw Error('Fill in every number.');
+  if (![s.cols, s.rows, start].every(n => Number.isInteger(n) && n >= 1) || s.cols > 50 || s.rows > 50)
+    throw Error('Columns, rows and start label must be whole numbers from 1 (50 at most for columns and rows).');
+  if (s.w <= 0 || s.h <= 0 || [s.left, s.top, s.gapX, s.gapY, inset].some(n => n < 0)) throw Error('Sizes, margins and gaps cannot be negative.');
+  if (s.left + s.cols * s.w + (s.cols - 1) * s.gapX > PW + .01 || s.top + s.rows * s.h + (s.rows - 1) * s.gapY > PH + .01)
+    throw Error('These labels do not fit on an 8.5 × 11 sheet.');
+  const aw = s.w - 2 * inset, ah = s.h - 2 * inset;
+  if (aw <= 0 || ah <= 0) throw Error('The white margin is too large for this label.');
+  if (start > s.cols * s.rows) throw Error(`This sheet only has ${s.cols * s.rows} labels.`);
+  let iw = aw, ih = ah;
+  if (img && $('fit').value !== 'stretch') {
+    const r = $('rotate').checked, nw = r ? img.height : img.width, nh = r ? img.width : img.height;
+    const k = Math[$('fit').value === 'cover' ? 'max' : 'min'](aw / nw, ah / nh);
+    iw = nw * k; ih = nh * k;
+  }
+  const cells = [];
+  for (let i = 0; i < s.cols * s.rows; i++) {
+    const x = s.left + (i % s.cols) * (s.w + s.gapX) + dx, y = s.top + Math.floor(i / s.cols) * (s.h + s.gapY) + dy;
+    cells.push({x, y, used: i + 1 >= start});
+  }
+  return {s, inset, aw, ah, iw, ih, cells};
+}
+
+// Draw upright/rotated on white, no larger than 600 dpi at its printed size.
+function raster(iw, ih, dpi) {
+  const r = $('rotate').checked, nw = r ? img.height : img.width, nh = r ? img.width : img.height;
+  const k = Math.min(1, Math.max(iw * dpi / nw, ih * dpi / nh));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(nw * k)); c.height = Math.max(1, Math.round(nh * k));
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  if (r) { g.translate(c.width, 0); g.rotate(Math.PI / 2); g.drawImage(img, 0, 0, c.height, c.width); }
+  else g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+function refresh() {
+  $('custom').hidden = $('size').value !== 'custom';
+  $('msg').textContent = ''; $('go').disabled = true;
+  let L;
+  try { L = layout(); } catch (e) { $('msg').textContent = e.message; return; }
+  const href = img ? raster(L.iw, L.ih, 200).toDataURL('image/jpeg', .9) : '';
+  let out = '';
+  L.cells.forEach((c, i) => {
+    const ix = c.x + L.inset, iy = c.y + L.inset;
+    if (img && c.used) out += `<clipPath id="c${i}"><rect x="${ix}" y="${iy}" width="${L.aw}" height="${L.ah}"/></clipPath>
+      <image clip-path="url(#c${i})" href="${href}" x="${ix + (L.aw - L.iw) / 2}" y="${iy + (L.ah - L.ih) / 2}" width="${L.iw}" height="${L.ih}" preserveAspectRatio="none"/>`;
+    out += `<rect x="${c.x}" y="${c.y}" width="${L.s.w}" height="${L.s.h}" rx=".06" fill="${c.used ? 'none' : '#ddd'}" stroke="#4a90d9" stroke-width=".01"/>`;
+  });
+  $('page').innerHTML = out;
+  const n = L.cells.filter(c => c.used).length;
+  $('info').textContent = `${n} label${n === 1 ? '' : 's'}. Blue outlines show the label edges` + ($('outline').checked ? ' (light gray outlines will print).' : ' and will not print.');
+  $('go').disabled = !img;
+}
+
+async function makePdf() {
+  const L = layout(), c = raster(L.iw, L.ih, 600), p = n => (n * 72).toFixed(3);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .95));
+  if (!blob) throw Error('The browser could not process this image.');
+  const jpg = new Uint8Array(await blob.arrayBuffer());
+  let ops = '';
+  for (const b of L.cells) {
+    const ix = b.x + L.inset, iy = b.y + L.inset;
+    if (b.used) ops += `q ${p(ix)} ${p(PH - iy - L.ah)} ${p(L.aw)} ${p(L.ah)} re W n ${p(L.iw)} 0 0 ${p(L.ih)} ${p(ix + (L.aw - L.iw) / 2)} ${p(PH - iy - (L.ah + L.ih) / 2)} cm /Im Do Q\n`;
+    if ($('outline').checked) ops += `q .6 G .5 w ${p(b.x)} ${p(PH - b.y - L.s.h)} ${p(L.s.w)} ${p(L.s.h)} re S Q\n`;
+  }
+  const enc = new TextEncoder(), parts = [], offs = []; let len = 0;
+  const add = d => { const u = typeof d === 'string' ? enc.encode(d) : d; parts.push(u); len += u.length; };
+  const obj = (body, stream) => {
+    offs.push(len); add(`${offs.length} 0 obj\n${body}\n`);
+    if (stream) { add('stream\n'); add(stream); add('\nendstream\n'); }
+    add('endobj\n');
+  };
+  add('%PDF-1.6\n');
+  // PrintScaling None asks PDF viewers to default to actual size.
+  obj('<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None>>>>');
+  obj('<</Type/Pages/Kids[3 0 R]/Count 1>>');
+  obj('<</Type/Page/Parent 2 0 R/MediaBox[0 0 612 792]/Resources<</XObject<</Im 5 0 R>>>>/Contents 4 0 R>>');
+  const content = enc.encode(ops);
+  obj(`<</Length ${content.length}>>`, content);
+  obj(`<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>`, jpg);
+  const xref = len;
+  add(`xref\n0 ${offs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  add(`trailer\n<</Size ${offs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, {type: 'application/pdf'});
+}
+
+async function load(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file), im = new Image();
+  im.src = url;
+  try { await im.decode(); }
+  catch { URL.revokeObjectURL(url); $('msg').textContent = 'That file could not be opened as an image. Try a JPG or PNG.'; return; }
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = url; img = im;
+  baseName = file.name.replace(/\.[^.]+$/, ''); $('fname').textContent = file.name;
+  refresh();
+}
+
+$('file').onchange = e => load(e.target.files[0]);
+for (const t of ['dragover', 'drop']) addEventListener(t, e => e.preventDefault());
+$('drop').ondragover = () => $('drop').classList.add('over');
+$('drop').ondragleave = () => $('drop').classList.remove('over');
+$('drop').ondrop = e => { $('drop').classList.remove('over'); load(e.dataTransfer.files[0]); };
+$('form').oninput = e => { if (e.target.id !== 'file') refresh(); };
+$('form').noValidate = true;
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if (!img) return;
+  try {
+    const url = URL.createObjectURL(await makePdf()), a = document.createElement('a');
+    a.href = url; a.download = `${baseName}_Avery_${$('size').value}.pdf`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) { $('msg').textContent = err.message; }
+};
+refresh();
+</script>
+</body>
+</html>
